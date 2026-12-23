@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The last clue</title>
+<meta name="claude:search" content="A final treasure-hunt clue that opens into a farewell letter. Solve a short riddle, break the seal on an envelope, and read the note with a burst of confetti.">
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* APPEARANCE: change these colours */
+:root{color-scheme:light;--bg:#dcebe8;--ink:#12343b;--paper:#fffdf7;--env:#1f6f6b;--flap:#2b8780;--seal:#f2a93b;--sealink:#3a2300;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d2429;--ink:#e8f3ef;--paper:#173940;--env:#1d5f5c;--flap:#27756f}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d2429;--ink:#e8f3ef;--paper:#173940;--env:#1d5f5c;--flap:#27756f}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.08rem/1.65 Figtree,system-ui,sans-serif}
+main{max-width:34rem;margin:0 auto;padding:3rem 1.25rem;text-align:center}
+h1,h2{font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.2;margin:0 0 1rem}
+h1{font-size:clamp(2rem,8vw,2.8rem)}h2{font-size:1.7rem}
+[hidden]{display:none!important}
+button{font:600 1rem Figtree,system-ui,sans-serif;cursor:pointer;color:var(--ink)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+.choices{display:grid;gap:.75rem;margin:1.5rem 0}
+.choices button,.quiet{background:var(--paper);border:2px solid var(--env);border-radius:2rem;padding:.85rem 1.2rem}
+#hint{min-height:3.5rem}
+#envelope{display:block;position:relative;width:100%;aspect-ratio:3/2;margin:2rem 0 1rem;border:0;border-radius:.6rem;background:var(--env);overflow:hidden}
+#envelope .flap{position:absolute;inset:0 0 38% 0;background:var(--flap);clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top;transition:transform .6s}
+#envelope .seal{position:absolute;left:50%;top:62%;translate:-50% -50%;width:5.5rem;height:5.5rem;border-radius:47% 53% 50% 50%;background:var(--seal);color:var(--sealink);display:grid;place-items:center;font:1.5rem "Young Serif",Georgia,serif;box-shadow:0 0 0 .4rem #d68b1f inset;transition:scale .4s,opacity .4s}
+#envelope.open .flap{transform:scaleY(-.5)}
+#envelope.open .seal{scale:1.6;opacity:0}
+#letter{background:var(--paper);border-top:.5rem solid var(--seal);border-radius:.3rem;padding:2rem 1.5rem;text-align:left;margin-bottom:1.5rem}
+#letter p{white-space:pre-line}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <section id="clue">
+    <h1 id="clueTitle" tabindex="-1"></h1>
+    <p id="riddle"></p>
+    <div class="choices" id="choices"></div>
+    <p id="hint" role="status"></p>
+  </section>
+  <section id="sealed" hidden>
+    <h1 id="foundTitle" tabindex="-1"></h1>
+    <p id="foundText"></p>
+    <button id="envelope" aria-label="Break the seal and open your letter"><span class="flap"></span><span class="seal" aria-hidden="true">Open</span></button>
+  </section>
+  <section id="reveal" hidden>
+    <article id="letter">
+      <h2 id="greeting" tabindex="-1"></h2>
+      <p id="message"></p>
+      <p id="signoff"></p>
+    </article>
+    <button class="quiet" id="again">Celebrate again, seriously</button>
+  </section>
+</main>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<script>
+/* ===== PERSONALISE HERE ===== */
+const TEXT = {
+  clueTitle: "Final clue. Serious faces only.",
+  riddle: "For one year, I have heard “Just one quick doubt” and known it would not be quick. I can spot a mistake from across the room. I can say “Interesting” and make the whole team open their notes again. Who am I?",
+  // All three must be tapped. Hints show after the 1st and 2nd taps.
+  choices: [
+    { label: "Dr. Karthika", hint: "Correct. But a good scientist repeats the experiment. Try another." },
+    { label: "Dr. Karthika", hint: "Still correct. But results need to be in triplicate. One more." },
+    { label: "Dr. Karthika" }
+  ],
+  foundTitle: "Confirmed. Peer review complete.",
+  foundText: "The whole team has something to tell you.",
+  greeting: "Dear Dr. Karthika,",   // e.g. "Dear Priya,"
+  message: "One year of you, and we are all a little better at what we do. Thank you for teaching us patiently, answering the same question more than once and believing we would get there.\n\nYou set a high bar and then helped us reach it. Today we are celebrating you, so smiling is strongly encouraged. We will miss you, and we wish you every success in what comes next.",
+  signoff: "With gratitude and a big cheer,\nThe whole team"
+};
+/* ============================ */
+const $ = id => document.getElementById(id);
+["clueTitle","riddle","foundTitle","foundText","greeting","message","signoff"].forEach(k => $(k).textContent = TEXT[k]);
+function show(id, focus){
+  ["clue","sealed","reveal"].forEach(s => $(s).hidden = s !== id);
+  scrollTo(0,0); $(focus).focus({preventScroll:true});
+}
+TEXT.choices.forEach(c => {
+  const b = document.createElement("button");
+  b.textContent = c.label;
+  b.onclick = () => {
+    b.dataset.tried = "1"; b.style.opacity = ".55";
+    const n = $("choices").querySelectorAll("[data-tried]").length;
+    if (n < TEXT.choices.length) $("hint").textContent = TEXT.choices[n-1].hint;
+    else if ($("choices").last !== b) {
+      $("choices").last = b; b.style.opacity = "1";
+      $("hint").textContent = "Triplicate complete. Tap this one once more to confirm.";
+    }
+    else show("sealed","foundTitle");
+  };
+  $("choices").append(b);
+});
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let run = 0;
+function celebrate(){
+  if (still.matches) return;
+  const c = $("confetti"), x = c.getContext("2d"), id = ++run, start = performance.now();
+  c.width = innerWidth; c.height = innerHeight;
+  const bits = Array.from({length:130}, () => ({x:Math.random()*c.width, y:-Math.random()*c.height*.6,
+    v:2+Math.random()*3, d:Math.random()*2-1, c:["#f2a93b","#2b8780","#e4607a","#7fb8e8"][Math.random()*4|0]}));
+  (function frame(t){
+    if (id !== run) return;
+    x.clearRect(0,0,c.width,c.height);
+    if (t - start > 4500) return;
+    bits.forEach(p => { p.y += p.v; p.x += p.d; x.fillStyle = p.c; x.fillRect(p.x,p.y,7,11); });
+    requestAnimationFrame(frame);
+  })(start);
+}
+$("envelope").onclick = () => {
+  $("envelope").classList.add("open");
+  $("envelope").disabled = true;
+  setTimeout(() => { show("reveal","greeting"); celebrate(); }, still.matches ? 0 : 750);
+};
+$("again").onclick = celebrate;
+</script>
+</body>
+</html>
